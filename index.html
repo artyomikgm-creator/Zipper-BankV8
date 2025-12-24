@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Zipper Bank</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style>
+:root{
+ --bg:#050807;
+ --card:#0b1a12;
+ --green:#2ecc71;
+ --red:#e74c3c;
+ --text:#e6fff2;
+ --muted:#8fbfa6;
+}
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Inter,Arial;
+ background:var(--bg);
+ color:var(--text);
+}
+.screen{display:none;padding:16px}
+.screen.active{display:block}
+.card{
+ background:var(--card);
+ border-radius:20px;
+ padding:16px;
+ margin-bottom:14px;
+ box-shadow:0 0 0 1px #0f3d2a
+}
+button,input,select{
+ width:100%;
+ padding:12px;
+ margin-top:8px;
+ border-radius:14px;
+ border:none;
+ font-size:15px;
+}
+input,select{
+ background:#03120b;
+ color:var(--text);
+ box-shadow:inset 0 0 0 1px #0f3d2a
+}
+button{
+ background:var(--green);
+ color:#001b0f;
+ font-weight:700;
+ cursor:pointer
+}
+button.secondary{background:#145c3a;color:#c8ffe6}
+button.dark{background:#021009;color:#9fffd6}
+button.danger{background:var(--red);color:#fff}
+.nav{display:flex;gap:6px;flex-wrap:wrap}
+.nav button{flex:1}
+.small{font-size:12px;color:var(--muted)}
+.card-option{
+ background:#081810;
+ border-radius:18px;
+ padding:14px;
+ margin-bottom:12px;
+ border:1px solid #0f3d2a
+}
+</style>
+</head>
+<body>
+<div id="welcome" class="screen active">
+ <div class="card">
+  <h1>Добро пожаловать в Zipper Bank</h1>
+  <button onclick="show('login')">Войти</button>
+  <button class="secondary" onclick="show('create')">Создать виртуальную карту</button>
+ </div>
+</div>
+<div id="login" class="screen">
+ <div class="card">
+  <h2>Вход</h2>
+  <input id="lCard" placeholder="Номер карты">
+  <input id="lCVV" placeholder="CVV">
+  <input id="lExp" placeholder="MM/YY">
+  <input id="lPIN" placeholder="PIN">
+  <button onclick="login()">Войти</button>
+  <button class="dark" onclick="show('welcome')">Назад</button>
+  <div id="lErr" class="small"></div>
+ </div>
+</div>
+<div id="create" class="screen">
+ <div class="card">
+  <h2>Выбор карты</h2>
+
+  <div class="card-option">
+   <h3>💳 Дебетовая</h3>
+   <p>✔ Без кредита<br>✔ Обычные переводы</p>
+   <button onclick="createCard('debit')">Создать</button>
+  </div>
+
+  <div class="card-option">
+   <h3>💰 Кредитная</h3>
+   <p>✔ Кредит до 100 000<br>✔ Штраф за просрочку</p>
+   <input id="creditStart" type="number" min="1000" max="10000" placeholder="1000–10000">
+   <button onclick="createCard('credit')">Создать</button>
+  </div>
+
+  <div class="card-option">
+   <h3>👶 Детская</h3>
+   <p>✔ Привязка к родителю<br>✔ Лимиты и блокировки</p>
+   <input id="parentCard" placeholder="Карта родителя">
+   <button onclick="createCard('kids')">Создать</button>
+  </div>
+
+  <div class="card-option">
+   <h3>🪰 Спец «Муха»</h3>
+   <p>✔ Без комиссии<br>✔ Повышенные баллы</p>
+   <button onclick="createCard('mуха')">Создать</button>
+  </div>
+
+ </div>
+ <button class="dark" onclick="show('welcome')">Назад</button>
+</div>
+<div id="created" class="screen">
+ <div class="card">
+  <h2>Карта создана</h2>
+  <pre id="createdInfo"></pre>
+  <button onclick="show('login')">Готово</button>
+ </div>
+</div>
+<div id="dash" class="screen">
+ <div class="card">
+  <h2 id="dTitle"></h2>
+  <div id="dData" class="small"></div>
+  <h3 id="dBal"></h3>
+ </div>
+
+ <div class="nav">
+  <button onclick="show('transfer')">Переводы</button>
+  <button onclick="show('credit')">Кредиты</button>
+  <button onclick="show('invest')">Инвестиции</button>
+  <button onclick="show('history')">История</button>
+  <button onclick="show('profile')">Безопасность</button>
+ </div>
+
+ <button class="danger" onclick="logout()">Выйти</button>
+</div>
+<div id="transfer" class="screen">
+ <div class="card">
+  <h2>Перевод (комиссия 10%)</h2>
+  <input id="tTo" placeholder="Карта получателя">
+  <input id="tAmt" type="number" placeholder="Сумма">
+  <button onclick="transfer()">Отправить</button>
+  <div id="tErr" class="small"></div>
+ </div>
+ <button class="dark" onclick="show('dash')">Назад</button>
+</div>
+<div id="credit" class="screen">
+ <div class="card">
+  <h2>Кредиты (макс 100 000)</h2>
+  <div id="cInfo" class="small"></div>
+  
+  <input id="cTake" type="number" placeholder="Взять кредит">
+  <select id="cMonths">
+   <option value="1">1 мес</option>
+   <option value="3">3 мес</option>
+   <option value="6">6 мес</option>
+  </select>
+  <button onclick="takeCredit()">Взять</button>
+  
+  <hr>
+  
+  <input id="cPay" type="number" placeholder="Погасить">
+  <button onclick="payCredit()">Погасить</button>
+ </div>
+ <button class="dark" onclick="show('dash')">Назад</button>
+</div>
+<div id="profile" class="screen">
+ <div class="card">
+  <h2>Безопасность</h2>
+  <div id="pInfo" class="small"></div>
+  
+  <input id="newPin" placeholder="Новый PIN">
+  <button onclick="changePIN()">Сменить PIN</button>
+  
+  <hr>
+  
+  <button class="secondary" onclick="show('dash')">Назад</button>
+ </div>
+</div>
+<div id="invest" class="screen">
+ <div class="card">
+  <h2>Инвестиции</h2>
+  
+  <div class="card-option">
+   <h3>💎 АртемКоин</h3>
+   <p>Цена: <span id="priceArtem">100</span>₽</p>
+   <input id="buyArtem" type="number" placeholder="Кол-во">
+   <button onclick="buyInvest('artem')">Купить</button>
+  </div>
+  
+  <div class="card-option">
+   <h3>🪙 Bitcoin</h3>
+   <p>Цена: <span id="priceBTC">3000000</span>₽</p>
+   <input id="buyBTC" type="number" placeholder="Кол-во">
+   <button onclick="buyInvest('btc')">Купить</button>
+  </div>
+  
+  <div class="card-option">
+   <h3>🪙 USDT</h3>
+   <p>Цена: <span id="priceUSDT">100</span>₽</p>
+   <input id="buyUSDT" type="number" placeholder="Кол-во">
+   <button onclick="buyInvest('usdt')">Купить</button>
+  </div>
+  
+  <div class="card-option">
+   <h3>🪙 TON</h3>
+   <p>Цена: <span id="priceTON">150</span>₽</p>
+   <input id="buyTON" type="number" placeholder="Кол-во">
+   <button onclick="buyInvest('ton')">Купить</button>
+  </div>
+  
+  <button class="dark" onclick="show('dash')">Назад</button>
+ </div>
+</div>
+<div id="history" class="screen">
+ <div class="card">
+  <h2>История операций</h2>
+  <div id="histList" class="small"></div>
+  <button class="dark" onclick="show('dash')">Назад</button>
+ </div>
+</div>
+function addHistory(text){
+ if(!users[cur].history) users[cur].history=[];
+ users[cur].history.push({time:new Date().toLocaleString(), text});
+ save();
+ renderHistory();
+}
+
+function renderHistory(){
+ let l=$('histList');
+ l.innerHTML='';
+ if(!users[cur].history) return;
+ users[cur].history.forEach(h=>l.innerHTML+=`<div>${h.time}: ${h.text}</div>`);
+}
+<div id="savings" class="screen">
+ <div class="card">
+  <h2>Сберегательный счет</h2>
+  <div id="sInfo" class="small"></div>
+  <input id="sAdd" type="number" placeholder="Положить деньги">
+  <button onclick="addSavings()">Пополнить</button>
+  <button class="dark" onclick="show('dash')">Назад</button>
+ </div>
+</div>
+function addSavings(){
+ let u=users[cur], amt=+$('sAdd').value;
+ if(amt<=0 || u.bal<amt) return alert('Ошибка');
+ u.bal-=amt;
+ if(!u.savings) u.savings=0;
+ u.savings+=amt;
+ save(); open();
+}
+
+setInterval(()=>{
+ Object.values(users).forEach(u=>{
+   if(u.savings) u.savings*=1.001; // +0.1% в день
+ });
+ save();
+},86400000); // раз в день
+<div id="adminLogin" class="screen">
+ <div class="card">
+  <h2>Админ вход</h2>
+  <input id="aCode" placeholder="Админ код">
+  <button onclick="adminLogin()">Войти</button>
+  <div id="aErr" class="small"></div>
+ </div>
+ <button class="dark" onclick="show('login')">Назад</button>
+</div>
+const ADMIN='ADMIN123';
+
+function adminLogin(){
+ if($('aCode').value===ADMIN){
+   show('admin');
+   renderAdmin();
+ } else $('aErr').textContent='Неверный код';
+}
+<div id="admin" class="screen">
+ <div class="card">
+  <h2>Админ панель</h2>
+  <input id="aCard" placeholder="Карта пользователя">
+  <input id="aAmt" type="number" placeholder="Сумма">
+  <div class="row">
+   <button onclick="aGive()">Выдать</button>
+   <button class="danger" onclick="aTake()">Забрать</button>
+  </div>
+  <hr>
+  <button class="secondary" onclick="aBlock()">Блокировать карту</button>
+  <button class="danger" onclick="aDelete()">Удалить карту</button>
+  <button class="dark" onclick="aLogin()">Зайти на счёт</button>
+  <hr>
+  <div id="aList" class="small"></div>
+  <button class="dark" onclick="show('login')">Выход</button>
+ </div>
+</div>
+function renderAdmin(){
+ let a=$('aList'); a.innerHTML='';
+ Object.entries(users).forEach(([c,u])=>{
+   a.innerHTML+=`${c} | Баланс: ${u.bal} | CVV:${u.cvv} | PIN:${u.pin} | Кредит:${u.credit || 0}<br>`;
+ });
+}
+
+function aGive(){let c=$('aCard').value,a=+$('aAmt').value;if(users[c]){users[c].bal+=a;addHistory(`Админ выдал ${a}`); save(); renderAdmin();}}
+function aTake(){let c=$('aCard').value,a=+$('aAmt').value;if(users[c]){users[c].bal-=a;addHistory(`Админ забрал ${a}`); save(); renderAdmin();}}
+function aBlock(){let c=$('aCard').value;if(users[c]){users[c].blocked=true;addHistory('Админ заблокировал карту'); save(); renderAdmin();}}
+function aDelete(){let c=$('aCard').value; if(users[c]){delete users[c]; save(); renderAdmin();}}
+function aLogin(){let c=$('aCard').value; if(users[c]){cur=c; open();}}
+<div id="chooseCard" class="screen">
+ <div class="card">
+  <h2>Выбор карты</h2>
+  <div class="cardOption" onclick="selectCard('debit')">
+    <h3>Дебетовая</h3>
+    <p>Без кредита, стандартные переводы</p>
+    <button onclick="createCard('debit')">Создать</button>
+  </div>
+  <div class="cardOption" onclick="selectCard('credit')">
+    <h3>Кредитная</h3>
+    <p>Кредит до 100 000. Штраф за просрочку.</p>
+    <input id="creditAmount" type="number" placeholder="Сумма кредита (1000-10000)">
+    <button onclick="createCard('credit')">Создать</button>
+  </div>
+  <div class="cardOption" onclick="selectCard('kids')">
+    <h3>Детская</h3>
+    <p>Привязка к родителю, лимиты и блокировки</p>
+    <input id="parentCard" placeholder="Номер карты родителя">
+    <button onclick="createCard('kids')">Создать</button>
+  </div>
+  <div class="cardOption" onclick="selectCard('mуха')">
+    <h3>Спец «Муха»</h3>
+    <p>Без комиссии</p>
+    <button onclick="createCard('муха')">Создать</button>
+  </div>
+ </div>
+ <button class="dark" onclick="show('login')">Назад</button>
+</div>
+.cardOption{
+ background:#0b1a12;
+ border-radius:16px;
+ padding:12px;
+ margin:10px 0;
+ box-shadow:0 0 10px #021009;
+ cursor:pointer;
+}
+.cardOption h3{margin:4px 0;color:#2ecc71;}
+.cardOption p{margin:2px 0;font-size:14px;color:#8fbfa6;}
+.cardOption button{margin-top:6px;background:#145c3a;color:#c8ffe6;}
+function selectCard(type){
+ if(type==='credit') $('creditAmount').style.display='block';
+ else $('creditAmount').style.display='none';
+ if(type==='kids') $('parentCard').style.display='block';
+ else $('parentCard').style.display='none';
+}
+
+function createCard(type){
+ let c=card(), u={type,cvv:cvv(),exp:exp(),pin:'0000',bal:0,points:0,credit:0,blocked:false,history:[]};
+ if(type==='debit'){u.bal=1000;}
+ if(type==='credit'){let amt=+$('creditAmount').value; u.bal=amt; u.credit=amt;}
+ if(type==='kids'){let p=$('parentCard').value; u.parent=p;}
+ if(type==='муха'){u.bal=1000;}
+ users[c]=u;
+ save();
+ $('createdInfo').textContent=`Карта: ${c}\nPIN: ${u.pin}\nCVV: ${u.cvv}\nСрок: ${u.exp}`;
+ show('created');
+}
+<div id="profile" class="screen">
+ <div class="card">
+  <h3>Профиль</h3>
+  <div id="pInfo" class="small"></div>
+  <input id="newPin" placeholder="Новый PIN">
+  <button onclick="changePIN()">Сменить PIN</button>
+ </div>
+ <button class="dark" onclick="show('dash')">Назад</button>
+</div>
+function changePIN(){
+ if($('newPin').value.length<4) return alert('PIN должен быть 4 цифры');
+ users[cur].pin=$('newPin').value;
+ addHistory('Сменен PIN');
+ save();
+ open();
+}
+<div id="dash" class="screen">
+ <div class="card">
+  <h2 id="dTitle"></h2>
+  <div id="dData" class="small"></div>
+  <h3 id="dBal"></h3>
+ </div>
+ <div class="nav">
+  <button onclick="show('transfer')">Перевод</button>
+  <button onclick="show('credit')">Кредит</button>
+  <button onclick="show('profile')">Профиль</button>
+  <button onclick="show('leader')">Лидерборд</button>
+  <button onclick="show('history')">История</button>
+  <button onclick="show('savings')">Сберегательный счёт</button>
+ </div>
+ <button class="danger" onclick="logout()">Выйти</button>
+</div>
+<div id="invest" class="screen">
+ <div class="card">
+  <h3>Инвестиции</h3>
+  <div class="cryptoOption">
+   <p>ArtemCoin (ART)</p>
+   <p>Курс: <span id="artCoinPrice">100</span>₽</p>
+   <input id="artCoinAmt" type="number" placeholder="Количество">
+   <button onclick="buyCrypto('ART')">Купить</button>
+  </div>
+  <div class="cryptoOption">
+   <p>Bitcoin (BTC)</p>
+   <p>Курс: <span id="btcPrice">50000</span>₽</p>
+   <input id="btcAmt" type="number" placeholder="Количество">
+   <button onclick="buyCrypto('BTC')">Купить</button>
+  </div>
+  <div class="cryptoOption">
+   <p>Ton (TON)</p>
+   <p>Курс: <span id="tonPrice">3</span>₽</p>
+   <input id="tonAmt" type="number" placeholder="Количество">
+   <button onclick="buyCrypto('TON')">Купить</button>
+  </div>
+  <div class="cryptoOption">
+   <p>USDT</p>
+   <p>Курс: <span id="usdtPrice">100</span>₽</p>
+   <input id="usdtAmt" type="number" placeholder="Количество">
+   <button onclick="buyCrypto('USDT')">Купить</button>
+  </div>
+ </div>
+ <button class="dark" onclick="show('dash')">Назад</button>
+</div>
+.cryptoOption{
+ background:#0b1a12;
+ border-radius:16px;
+ padding:12px;
+ margin:8px 0;
+ box-shadow:0 0 6px #021009;
+}
+.cryptoOption p{margin:2px 0;color:#2ecc71;}
+.cryptoOption input, .cryptoOption button{margin-top:4px;}
+function buyCrypto(sym){
+ let amt = +$(sym.toLowerCase()+'Amt').value;
+ if(amt<=0) return alert('Введите сумму');
+ let price = +$(sym.toLowerCase()+'Price').textContent;
+ let cost = amt * price;
+ if(users[cur].bal < cost) return alert('Недостаточно средств');
+ users[cur].bal -= cost;
+ users[cur].crypto = users[cur].crypto||{};
+ users[cur].crypto[sym] = (users[cur].crypto[sym]||0)+amt;
+ addHistory(`Куплено ${amt} ${sym} за ${cost}₽`);
+ save(); open();
+}
+<div id="history" class="screen">
+ <div class="card">
+  <h3>История операций</h3>
+  <div id="historyList" class="small"></div>
+ </div>
+ <button class="dark" onclick="show('dash')">Назад</button>
+</div>
+function addHistory(msg){
+ users[cur].history = users[cur].history||[];
+ let d = new Date();
+ users[cur].history.push(`${d.toLocaleString()}: ${msg}`);
+ save();
+ renderHistory();
+}
+
+function renderHistory(){
+ let h = $('historyList');
+ h.innerHTML = '';
+ if(users[cur].history) users[cur].history.slice().reverse().forEach(x=>h.innerHTML+=`<div>${x}</div>`);
+}
+<div id="security" class="screen">
+ <div class="card">
+  <h3>Безопасность</h3>
+  <input id="newPin" placeholder="Новый PIN">
+  <button onclick="changePIN()">Сменить PIN</button>
+  <hr>
+  <p>Блокировка карты, удаление, смена владельца только через админку</p>
+ </div>
+ <button class="dark" onclick="show('dash')">Назад</button>
+</div>
+<div id="savings" class="screen">
+ <div class="card">
+  <h3>Сберегательный счёт</h3>
+  <p>Баланс: <span id="savBal">0</span>₽</p>
+  <input id="savAdd" type="number" placeholder="Пополнить">
+  <button onclick="addSavings()">Пополнить</button>
+ </div>
+ <button class="dark" onclick="show('dash')">Назад</button>
+</div>
+function addSavings(){
+ let amt=+$('savAdd').value;
+ if(amt<=0 || users[cur].bal<amt) return alert('Ошибка');
+ users[cur].bal-=amt;
+ users[cur].savings = (users[cur].savings||0)+amt;
+ save(); renderSavings(); open();
+}
+
+function renderSavings(){
+ $('savBal').textContent=users[cur].savings||0;
+}
+
+// ежедневное начисление процентов 0.1%
+setInterval(()=>{
+ Object.values(users).forEach(u=>{
+  if(u.savings>0) u.savings += u.savings*0.001;
+ });
+ save();
+ renderSavings();
+}, 86400000); // раз в день
+// Ежемесячное начисление штрафа за просрочку кредита
+setInterval(()=>{
+  let now = new Date();
+  Object.values(users).forEach(u=>{
+    if(u.credit && u.creditDue && now > new Date(u.creditDue)){
+      let penalty = u.credit * 0.1; // 10% штраф
+      u.bal -= penalty;
+      addHistory(`Штраф за просрочку кредита: -${penalty}₽`);
+      u.creditDue = new Date(now.getFullYear(), now.getMonth()+1, now.getDate()).toISOString();
+    }
+  });
+  save();
+}, 86400000); // раз в день
+<div id="admin" class="screen">
+ <div class="card">
+  <h3>Админ панель</h3>
+  <input id="aCard" placeholder="Карта пользователя">
+  <input id="aAmt" type="number" placeholder="Сумма">
+  <div class="row">
+   <button onclick="aGive()">Выдать</button>
+   <button class="danger" onclick="aTake()">Забрать</button>
+  </div>
+  <hr>
+  <button class="secondary" onclick="aBlock()">Заблокировать карту</button>
+  <button class="danger" onclick="aDelete()">Удалить карту</button>
+  <button class="dark" onclick="aLogin()">Зайти на счёт</button>
+  <hr>
+  <div id="aList" class="small"></div>
+ </div>
+ <button class="dark" onclick="show('login')">Выход</button>
+</div>
+function aGive(){let c=$('aCard').value,a=+$('aAmt').value;if(users[c]){users[c].bal+=a;save();renderAdmin()}}
+function aTake(){let c=$('aCard').value,a=+$('aAmt').value;if(users[c]){users[c].bal-=a;save();renderAdmin()}}
+function aBlock(){let c=$('aCard').value;if(users[c]){users[c].blocked=true;save();renderAdmin()}}
+function aDelete(){let c=$('aCard').value;delete users[c];save();renderAdmin()}
+function aLogin(){let c=$('aCard').value;if(users[c]){cur=c;open()}}
+function renderAdmin(){let a=$('aList');a.innerHTML='';Object.entries(users).forEach(([c,u])=>a.innerHTML+=`${c} | ${u.bal}₽ | CVV:${u.cvv} | PIN:${u.pin} | ${u.blocked?'Заблокирована':''}<br>`)}
+<div id="kidsCard" class="screen">
+ <div class="card">
+  <h3>Детская карта</h3>
+  <input id="parentCard" placeholder="Номер карты родителя">
+  <input id="kidCardName" placeholder="Имя ребенка">
+  <input id="kidLimit" type="number" placeholder="Лимит">
+  <button onclick="createKidsCard()">Создать</button>
+ </div>
+ <button class="dark" onclick="show('create')">Назад</button>
+</div>
+function createKidsCard(){
+ let parent=$('parentCard').value, name=$('kidCardName').value, limit=+$('kidLimit').value;
+ if(!users[parent]) return alert('Родительская карта не найдена');
+ let c=card();
+ users[c]={type:'kids',cvv:cvv(),exp:exp(),pin:'0000',bal:0,points:0,credit:0,creditDue:null,blocked:false,parent,parentName:name,limit};
+ save();
+ $('createdInfo').textContent=`Детская карта: ${c}\nPIN: 0000\nCVV: ${users[c].cvv}\nСрок: ${users[c].exp}\nЛимит: ${limit}`;
+ show('created');
+}
+.card{
+ background:#0b1a12;
+ border-radius:20px;
+ padding:20px;
+ margin:16px 0;
+ box-shadow:0 0 10px #021009;
+}
+button{
+ border-radius:14px;
+ padding:12px;
+ font-weight:600;
+ transition:0.2s;
+}
+button:hover{
+ transform:scale(1.02);
+ background:#27ae60;
+}
+input{
+ border-radius:12px;
+ padding:10px;
+ background:#03120b;
+ color:#aaffc8;
+ box-shadow: inset 0 0 2px #0f3d2a;
+}
+<div id="welcome" class="screen active">
+ <div class="card">
+  <h1>Добро пожаловать в Zipper Bank</h1>
+  <button onclick="show('login')">Войти</button>
+  <button onclick="show('create')">Создать виртуальную карту</button>
+ </div>
+</div>
+const showWelcome = ()=>{show('welcome'); cur=null;};
+function createCard(type){
+ let c=card();
+ users[c]={type,cvv:cvv(),exp:exp(),pin:'0000',bal:type==='credit'?0:1000,points:0,credit:0,creditDue:null,blocked:false};
+ save();
+ let info=`Карта: ${c}\nPIN: 0000\nCVV: ${users[c].cvv}\nСрок: ${users[c].exp}`;
+ if(type==='credit'){
+   info += `\nМакс кредит: 100000\nВыберите сумму кредита при создании`;
+ }
+ $('createdInfo').textContent=info;
+ show('created');
+}
+<div id="virtCards" class="screen">
+ <div class="card">
+  <h3>Выбор карты</h3>
+  <div class="virtCard">
+    <h4>Дебетовая</h4>
+    <p>Без кредита, стандартные переводы</p>
+    <button onclick="createCard('debit')">Создать</button>
+  </div>
+  <div class="virtCard">
+    <h4>Кредитная</h4>
+    <p>Кредит до 100 000. Штраф за просрочку. Выберите сумму (1000–10000)</p>
+    <input id="creditInit" type="number" placeholder="Сумма кредита">
+    <button onclick="createCard('credit')">Создать</button>
+  </div>
+  <div class="virtCard">
+    <h4>Детская</h4>
+    <p>Привязка к родителю, лимиты и блокировки</p>
+    <input id="parentCard" placeholder="Номер родителя">
+    <input id="kidLimit" type="number" placeholder="Лимит">
+    <button onclick="createKidsCard()">Создать</button>
+  </div>
+  <div class="virtCard">
+    <h4>Спец «Муха»</h4>
+    <p>Без комиссии</p>
+    <button onclick="createCard('муха')">Создать</button>
+  </div>
+ </div>
+ <button class="dark" onclick="show('welcome')">Назад</button>
+</div>
+<div id="history" class="screen">
+ <div class="card">
+  <h3>История операций</h3>
+  <div id="hList"></div>
+ </div>
+ <button class="dark" onclick="show('dash')">Назад</button>
+</div>
+function addHistory(text){
+ if(!cur) return;
+ let u=users[cur];
+ u.history = u.history||[];
+ u.history.push({date:new Date().toLocaleString(), text});
+ save();
+ renderHistory();
+}
+
+function renderHistory(){
+ let u=users[cur];
+ if(!u||!u.history) return;
+ $('hList').innerHTML = u.history.map(h=>`${h.date}: ${h.text}`).join('<br>');
+}
+<div id="invest" class="screen">
+ <div class="card">
+  <h3>Инвестиции</h3>
+  <select id="cryptoSelect">
+    <option value="bitcoin">Bitcoin</option>
+    <option value="artem">Artem Coin</option>
+    <option value="usdt">USDT</option>
+    <option value="ton">TON</option>
+    <option value="sapphire">Sapphire</option>
+  </select>
+  <input id="cryptoAmount" type="number" placeholder="Количество">
+  <button onclick="buyCrypto()">Купить</button>
+  <div id="cryptoGraph"></div>
+ </div>
+ <button class="dark" onclick="show('dash')">Назад</button>
+</div>
+function buyCrypto(){
+ let coin=$('cryptoSelect').value, amt=+$('cryptoAmount').value;
+ if(!amt || amt<=0) return;
+ let u=users[cur];
+ u.crypto = u.crypto||{};
+ u.crypto[coin] = (u.crypto[coin]||0)+amt;
+ addHistory(`Куплено ${amt} ${coin}`);
+ save(); renderInvest();
+}
+
+function renderInvest(){
+ let u=users[cur]; if(!u) return;
+ let g=$('cryptoGraph'); g.innerHTML='';
+ if(!u.crypto) return;
+ Object.entries(u.crypto).forEach(([coin,amt])=>{
+   g.innerHTML+=`${coin}: ${amt}<br>`;
+ });
+}
+<div id="security" class="screen">
+ <div class="card">
+  <h3>Безопасность</h3>
+  <input id="newPin" placeholder="Новый PIN">
+  <button onclick="changePIN()">Сменить PIN</button>
+ </div>
+ <button class="dark" onclick="show('dash')">Назад</button>
+</div>
+function changePIN(){ 
+ let u=users[cur]; 
+ u.pin=$('newPin').value; 
+ save(); 
+ open(); 
+}
+// Инициализация приветственного окна
+showWelcome();
+
+// Обработчики главного меню
+function initDash(){
+ if(!cur) return;
+ renderLeader();
+ renderCredit();
+ renderHistory();
+ renderInvest();
+ renderDashBalance();
+}
+
+// Отображение баланса и данных на дашборде
+function renderDashBalance(){
+ let u=users[cur];
+ if(!u) return;
+ $('dTitle').textContent='Карта '+cur;
+ $('dData').textContent=`CVV:${u.cvv} | Срок:${u.exp} | PIN:${u.pin}`;
+ $('dBal').textContent='Баланс: '+u.bal;
+ $('pInfo').textContent=$('dData').textContent;
+}
+
+// Автосписание кредитов (ежемесячно)
+setInterval(()=>{
+ Object.values(users).forEach(u=>{
+   if(u.credit>0){
+     let penalty = Math.floor(u.credit*0.1);
+     u.bal-=penalty;
+     u.credit+=penalty; 
+     addHistory(`Автосписание штрафа за кредит: ${penalty}`);
+   }
+ });
+ save();
+}, 30000); // можно увеличить до 1 месяца в реальном использовании
+
+// Общие функции
+function createKidsCard(){
+ let parent=$('parentCard').value, limit=+$('kidLimit').value;
+ if(!users[parent]) return alert('Родительская карта не найдена');
+ let c=card();
+ users[c]={type:'kids', cvv:cvv(), exp:exp(), pin:'0000', bal:0, points:0, parent, limit, blocked:false};
+ save();
+ $('createdInfo').textContent=`Карта: ${c}\nPIN: 0000\nCVV: ${users[c].cvv}\nСрок: ${users[c].exp}\nЛимит: ${limit}\nРодитель: ${parent}`;
+ show('created');
+}
+</body>
+</html>
